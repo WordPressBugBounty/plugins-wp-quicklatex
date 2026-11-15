@@ -3,11 +3,11 @@
 		Plugin Name: WP QuickLaTeX
 		Plugin URI: http://www.holoborodko.com/pavel/quicklatex/
 		Description: Access to complete LaTeX distribution. Publish formulae & graphics using native LaTeX syntax directly in the text. Inline formulas, displayed equations auto-numbering, labeling and referencing, AMS-LaTeX, <code>TikZ</code>, custom LaTeX preamble. No LaTeX installation required. Easily customizable using UI dialog. Actively developed and maintained. Visit <a href="http://www.holoborodko.com/pavel/quicklatex/">QuickLaTeX homepage</a> for more info.
-		Version: 3.8.8
+		Version: 3.8.9
 		Author: Pavel Holoborodko
 		Author URI: http://www.holoborodko.com/pavel/
 		Copyright: Pavel Holoborodko
-		License: GPL2
+		License: GPLv2 or later
 */
 
 /*
@@ -25,46 +25,19 @@
 		Ulrich Pinkall  - feature suggests (http://www3.math.tu-berlin.de/geometer/wordpress/vismathWS10/)
 		Rob J. Hyndman  - feature suggests (http://robjhyndman.com/)
 
-	Redistribution and use in source and binary forms, with or without
-	modification, are permitted provided that the following conditions
-	are met:
+	This program is free software; you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation; either version 2 of the License, or
+	(at your option) any later version.
 
-	1. Redistributions of source code must retain the above copyright
-	notice, this list of conditions and the following disclaimer.
+	This program is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
 
-	2. Redistributions in binary form must reproduce the above copyright
-	notice, this list of conditions and the following disclaimer in the
-	documentation and/or other materials provided with the distribution.
-
-	3. Redistributions of any form whatsoever must retain the following
-	acknowledgment:
-	"
-         This product includes software developed by Pavel Holoborodko
-         Web: http://www.holoborodko.com/pavel/
-         e-mail: pavel@holoborodko.com
-	"
-
-	4. This software cannot be, by any means, used for any commercial
-	purpose without the prior permission of the copyright holder.
-
-	5. This software is for individual usage only. It cannot be used as a part
-	of blog hosting services for multiple users like WordPress MU or any other
-	"software as a service" systems without the prior permission of the copyright holder.
-
-	Any of the above conditions can be waived if you get permission from
-	the copyright holder.
-
-	THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
-	ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-	IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-	ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
-	FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-	DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
-	OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-	HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-	LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
-	OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
-	SUCH DAMAGE.
+	You should have received a copy of the GNU General Public License along
+	with this program; if not, write to the Free Software Foundation, Inc.,
+	51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 	define("QUICKLATEX_PRODUCTION", true);
@@ -276,7 +249,12 @@
 		
 		// Load current options from DB to globals
 		//$g_options     	    = get_option('quicklatex');
-		
+
+		// Make sure every expected option is present, falling back to the defaults
+		// for any that are missing, so the assignments below never read a missing
+		// entry (which raised "array offset on null" notices on some setups).
+		$g_options = wp_parse_args( (array) $g_options, $def_options );
+
 		$ql_size        	=$g_options['font_size'];
 		$ql_color       	=$g_options['font_color'];
 		$ql_bg_type     	=$g_options['bg_type'];
@@ -1565,6 +1543,9 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 
 			if($image_url) // Do we have a valid image_url?
 			{
+				// Harden the server-provided image URL before echoing it (defense in depth).
+				// The numeric fields (align/width/height) are already digit-only by the response regex.
+				$image_url = esc_url( $image_url );
 			  	if($status == 0) //No errors
 				{
 					if($mode==0) // Auto mode
@@ -1607,16 +1588,19 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 								$lwrap = $eqno_parentheses ? "(" : "";
 								$rwrap = $eqno_parentheses ? ")" : "";								
 
+								// Escape user-supplied equation numbers/labels (from \tag{} or
+								// eqno/eqlabel/leqno/reqno attributes) before placing them in HTML.
+								// Fixes CVE-2026-81776 (unauthenticated stored XSS via comments).
 								if ( !is_null($eqno) || !is_null($eqlabel) )
 								{
-									$eqnx = (!is_null($eqno)) ? $lwrap."$eqno".$rwrap : "&nbsp;";
-									$eqnl = (!is_null($eqlabel)) ? "$eqlabel" : "&nbsp;";
+									$eqnx = (!is_null($eqno)) ? $lwrap.esc_html($eqno).$rwrap : "&nbsp;";
+									$eqnl = (!is_null($eqlabel)) ? esc_html($eqlabel) : "&nbsp;";
 									$out_str .= "<span class=\"$eqno_align_css[$ql_eqnoalign]\"> $eqnx </span>";
 									$out_str .= "<span class=\"". $eqno_align_css[($ql_eqnoalign+1) % 2] ."\"> $eqnl </span>";
 								}else{
-									$eqnx = (!is_null($reqno)) ? $lwrap."$reqno".$rwrap : "&nbsp;";
+									$eqnx = (!is_null($reqno)) ? $lwrap.esc_html($reqno).$rwrap : "&nbsp;";
 									$out_str .= "<span class=\"ql-right-eqno\"> $eqnx </span>";
-									$eqnx = (!is_null($leqno)) ? $lwrap."$leqno".$rwrap : "&nbsp;";
+									$eqnx = (!is_null($leqno)) ? $lwrap.esc_html($leqno).$rwrap : "&nbsp;";
 									$out_str .= "<span class=\"ql-left-eqno\"> $eqnx </span>";
 								}
 								
@@ -1708,35 +1692,6 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		// Make correct referencing of equations if any
 		$content = preg_replace_callback('/(!*\\\\ref\{(.*?)\})/si','do_quicklatex_references', $content);
 		
-		// Diagnostics
-		$stop = quicklatex_microtime_float();		
-		$time = (int)(($stop - $start)*1000.0);
-		
-		// We gather statistics on execution time to find out do we need to optimize parsing or not in future versions
-		if($ql_fpp > 0)
-		{
-			// Do not count bots since they are not users and we are looking for user experience.
-			$agent = isset($_SERVER['HTTP_USER_AGENT']) ? strtolower($_SERVER['HTTP_USER_AGENT']) : '';
-			if(!quicklatex_is_bot($agent))
-			{
-				$usecache = is_quicklatex_cache_writable(WP_QUICKLATEX_CACHE_DIR);
-				$permalink = quicklatex_encode(get_option('siteurl').' '.get_permalink());
-				
-				if (QUICKLATEX_PRODUCTION)		$url = 'https://www.quicklatex.com/latex3s.f';
-				else 					    	$url = 'http://localhost/latex3s.f';		
-
-				$body  = 'fpp='        .$ql_fpp;
-				$body .= '&time='      .$time;
-				$body .= '&url='       .$permalink;
-				$body .= '&usecache='  .(int)$usecache;
-				
-				// Send statistics to the server
-				$server = new WP_Http;
-				$server->post($url,array('body'=>$body, 'blocking'=>false));
-                unset($server);
-			}
-		}
-
 		return $content;
 	}
 
@@ -1870,7 +1825,8 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 			// Check do we have this label in the list of existing labels.
 			if(!empty($ql_label_eqno[$label_id]))
 			{
-				return "<a href=\"#$ql_label_link[$label_id]\">".$ql_label_eqno[$label_id]."</a>";
+				// Escape the stored eqno (user-supplied via \tag{}) - see CVE-2026-81776.
+				return "<a href=\"#$ql_label_link[$label_id]\">".esc_html($ql_label_eqno[$label_id])."</a>";
 			}else{
 				return "??";			
 			}

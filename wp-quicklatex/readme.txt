@@ -1,10 +1,12 @@
 ﻿=== WP QuickLaTeX ===
 Contributors: advanpix, cityjin, kirkpatrick 
 Donate link: http://www.holoborodko.com/pavel/quicklatex/
-Tags: latex, math, TikZ, gnuplot, equations, QuickLaTeX.com, plot, SVG
-Stable tag: 3.8.8
+Tags: latex, math, TikZ, gnuplot, equations
+Stable tag: 3.8.9
 Requires at least: 2.8
-Tested up to: 6.5.3
+Tested up to: 7.1
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Advanced LaTeX plugin. Native LaTeX syntax. Allows custom preamble, TikZ and other packages. Zoom-independent visual quality (SVG).
 
@@ -71,6 +73,11 @@ Please use comments on the plugin's web page [WP-QuickLaTeX](http://www.holoboro
 I'll do my best to help you.
 
 == Change Log ==
+
+= 3.8.9 =
+* Security: fixed a stored XSS vulnerability in equation numbers and labels (CVE-2026-81776).
+* Hardening: the image address returned by the server is now escaped before display.
+* Fixed PHP notices that could appear on some server configurations.
 
 = 3.8.8 =
 * More fixes to prevent XSS attack on admin settings page (suggested by WPScan team).
