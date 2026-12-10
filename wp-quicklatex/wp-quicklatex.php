@@ -3,7 +3,7 @@
 		Plugin Name: WP QuickLaTeX
 		Plugin URI: http://www.holoborodko.com/pavel/quicklatex/
 		Description: Access to complete LaTeX distribution. Publish formulae & graphics using native LaTeX syntax directly in the text. Inline formulas, displayed equations auto-numbering, labeling and referencing, AMS-LaTeX, <code>TikZ</code>, custom LaTeX preamble. No LaTeX installation required. Easily customizable using UI dialog. Actively developed and maintained. Visit <a href="http://www.holoborodko.com/pavel/quicklatex/">QuickLaTeX homepage</a> for more info.
-		Version: 3.8.9
+		Version: 3.8.10
 		Author: Pavel Holoborodko
 		Author URI: http://www.holoborodko.com/pavel/
 		Copyright: Pavel Holoborodko
@@ -1794,7 +1794,8 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 			// Setup starting eqno for the page
 			if(isset($attr['eqno']))
 			{
-				$ql_autoeqno = $attr['eqno'];
+				// Starting equation number must be a number, anything else is ignored
+				if(is_numeric($attr['eqno'])) $ql_autoeqno = intval($attr['eqno']);
 				unset($attr['eqno']);
 			}
 
@@ -1966,7 +1967,8 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 			$autoeqno_backup = $ql_autoeqno;
 			if(isset($attr['eqno']))
 			{
-				$ql_autoeqno = $attr['eqno'];
+				// Starting equation number must be a number, anything else is ignored
+				if(is_numeric($attr['eqno'])) $ql_autoeqno = intval($attr['eqno']);
 				unset($attr['eqno']);
 			}
 
