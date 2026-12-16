@@ -3,7 +3,7 @@
 		Plugin Name: WP QuickLaTeX
 		Plugin URI: http://www.holoborodko.com/pavel/quicklatex/
 		Description: Access to complete LaTeX distribution. Publish formulae & graphics using native LaTeX syntax directly in the text. Inline formulas, displayed equations auto-numbering, labeling and referencing, AMS-LaTeX, <code>TikZ</code>, custom LaTeX preamble. No LaTeX installation required. Easily customizable using UI dialog. Actively developed and maintained. Visit <a href="http://www.holoborodko.com/pavel/quicklatex/">QuickLaTeX homepage</a> for more info.
-		Version: 3.8.10
+		Version: 3.8.11
 		Author: Pavel Holoborodko
 		Author URI: http://www.holoborodko.com/pavel/
 		Copyright: Pavel Holoborodko
@@ -1145,6 +1145,9 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		// Rewrite default atts with parameters supplied by user
 		$atts = shortcode_atts($default_atts, $atts);
 
+		// Formula can contain HTML tags which were set aside by the parser - put them back
+		$formula_rawtext = quicklatex_restore_html($formula_rawtext);
+
 		// Sanitize formula text
 		// We need it here because quicklatex_kernel() can be called from many places with/without prior sanitization
 		$formula_text = quicklatex_sanitize_text($formula_rawtext);
@@ -1650,8 +1653,25 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		global $ql_label_link;
 		global $ql_nlspage;
 		global $ql_fpp;
+		global $ql_protected;
 		
 		$start = quicklatex_microtime_float();
+
+		// Set HTML tags and comments aside for the time of parsing: LaTeX markers are
+		// recognized only in the text between the tags, never inside a tag.
+		$protected_backup = $ql_protected;
+		$ql_protected = array();
+		if(is_string($content))
+		{
+			$protected_content = quicklatex_protect_html($content);
+			if($protected_content === false)
+			{
+				// Tags cannot be set aside - leave the text as it is
+				$ql_protected = $protected_backup;
+				return $content;
+			}
+			$content = $protected_content;
+		}
 		
 		// Reset labels, refs on every page
 		$ql_label_eqno = array();
@@ -1692,6 +1712,10 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		// Make correct referencing of equations if any
 		$content = preg_replace_callback('/(!*\\\\ref\{(.*?)\})/si','do_quicklatex_references', $content);
 		
+		// Put HTML tags and comments back
+		$content = quicklatex_restore_html($content);
+		$ql_protected = $protected_backup;
+
 		return $content;
 	}
 
@@ -1789,7 +1813,7 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		}else{
 		
 			// Parse tag parameters
-			$attr = shortcode_parse_atts(quicklatex_sanitize_text($attr));
+			$attr = shortcode_parse_atts(quicklatex_sanitize_text(quicklatex_restore_html($attr)));
 
 			// Setup starting eqno for the page
 			if(isset($attr['eqno']))
@@ -1816,7 +1840,7 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		global $ql_label_link;
 
 		$wrap_text	= trim($m[1]);		
-		$label_id 	= trim($m[2]);
+		$label_id 	= trim(quicklatex_restore_html($m[2]));
 
 		if(substr($wrap_text, 0, 1) == "!")
 		{
@@ -1930,7 +1954,7 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		$first = $m[2];
 		$subwrap_text = $m[3];
 		$tag  = strtolower($m[4]);  // latex|tex|math|latexregion
-		$attr = shortcode_parse_atts(quicklatex_sanitize_text($m[5]));
+		$attr = shortcode_parse_atts(quicklatex_sanitize_text(quicklatex_restore_html($m[5])));
 		$text = $m[6];
 		$last = $m[7];
 
@@ -2092,6 +2116,63 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 		return $str;
 	}
 
+	// Set aside HTML tags and comments of the text: each one is replaced with a placeholder
+	// which means nothing to the parser. Only well-formed tags are recognized, so formulas
+	// with < and > are not affected. Returns false if the text cannot be processed.
+	function quicklatex_protect_html($content)
+	{
+		global $ql_protected, $ql_protect_key;
+
+		$ql_protected = array();
+		if(strpos($content,'<') === false) return $content;
+
+		// Placeholders cannot be guessed
+		if(empty($ql_protect_key)) $ql_protect_key = substr(md5(uniqid(mt_rand(),true)),0,8);
+
+		$name    = '[a-zA-Z][a-zA-Z0-9:-]*+';
+		$value   = '"[^"]*+"|\'[^\']*+\'|[^\s"\'=<>`\[\]\\\\${}]++';
+		$attr    = '\s++[a-zA-Z_:][-a-zA-Z0-9_:.]*+(?:\s*+=\s*+(?:'.$value.'))?+';
+		$tag     = '<\/?+'.$name.'(?:'.$attr.')*+\s*+\/?+>';
+		$comment = '<!--(?:[^-]++|-(?!->))*+-->';
+
+		// Malformed markup which browsers read as a comment up to the nearest '>'
+		$bogus   = '<\/[^a-zA-Z>][^>]*+>|<!(?!--)[^>]*+>';
+
+		$result = preg_replace_callback('/'.$comment.'|'.$bogus.'|'.$tag.'/s','quicklatex_protect_html_callback',$content);
+
+		return is_null($result) ? false : $result;
+	}
+
+	function quicklatex_protect_html_callback($m)
+	{
+		global $ql_protected, $ql_protect_key, $ql_protect_seq;
+
+		$ql_protect_seq = empty($ql_protect_seq) ? 1 : $ql_protect_seq + 1;
+		$placeholder = "\x02QL".$ql_protect_key.'N'.$ql_protect_seq."\x03";
+		$ql_protected[$placeholder] = $m[0];
+
+		return $placeholder;
+	}
+
+	// Put back HTML tags and comments which were set aside by quicklatex_protect_html()
+	function quicklatex_restore_html($text)
+	{
+		global $ql_protected, $ql_protect_key;
+
+		if(empty($ql_protected) || !is_string($text) || strpos($text,"\x02") === false) return $text;
+
+		$result = preg_replace_callback('/\x02QL'.$ql_protect_key.'N[0-9]++\x03/','quicklatex_restore_html_callback',$text);
+
+		return is_null($result) ? strtr($text,$ql_protected) : $result;
+	}
+
+	function quicklatex_restore_html_callback($m)
+	{
+		global $ql_protected;
+
+		return isset($ql_protected[$m[0]]) ? $ql_protected[$m[0]] : $m[0];
+	}
+
 	// Prepare latex source code for alt 
 	function quicklatex_alt_text($string)
 	{
@@ -2107,6 +2188,9 @@ QuickLaTeX is free under linkware license. Which means service can be used: (a) 
 	// Prepare latex source code for output on the page
 	function quicklatex_verbatim_text($string)
 	{
+		// Put back HTML tags which were set aside by the parser
+		$string = quicklatex_restore_html($string);
+
 		// Decode HTML entities (numeric or literal) to characters, e.g. &amp; to &.
 		$string = quicklatex_unhtmlentities($string);
 

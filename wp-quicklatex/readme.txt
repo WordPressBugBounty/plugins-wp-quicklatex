@@ -2,7 +2,7 @@
 Contributors: advanpix, cityjin, kirkpatrick 
 Donate link: http://www.holoborodko.com/pavel/quicklatex/
 Tags: latex, math, TikZ, gnuplot, equations
-Stable tag: 3.8.10
+Stable tag: 3.8.11
 Requires at least: 2.8
 Tested up to: 7.1
 License: GPLv2 or later
@@ -73,6 +73,9 @@ Please use comments on the plugin's web page [WP-QuickLaTeX](http://www.holoboro
 I'll do my best to help you.
 
 == Change Log ==
+
+= 3.8.11 =
+* Security: fixed a stored XSS vulnerability in the handling of HTML tags (CVE-2026-133328, reported by AndrewN).
 
 = 3.8.10 =
 * Fixed a critical error on PHP 8 caused by a non-numeric starting equation number (reported by kta1kri).
